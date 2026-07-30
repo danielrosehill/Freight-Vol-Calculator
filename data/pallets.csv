@@ -1,0 +1,12 @@
+key,label,length_mm,width_mm,deck_mm,tare_kg,standard,region,provenance,notes
+eur1,EUR-1 / EPAL 1 1200 x 800,1200,800,144,25,UIC 435-2 / EN 13698-1 (ISO 6780 ISO4),Europe,specified,"The EPAL exchange pool. 144 mm deck is specified, not typical. 600 x 400 and 400 x 300 both tile it at 100%."
+eur2,EPAL 2 1200 x 1000,1200,1000,162,35,EPAL 2,Europe,specified,"Industrial pallet. Taller deck than EPAL 1 costs 18 mm of build height."
+eur3,EPAL 3 1000 x 1200,1200,1000,144,29,EPAL 3,Europe,specified,"Same footprint as EPAL 2 with a 144 mm deck."
+eur6,EPAL 6 half pallet 800 x 600,800,600,144,9.5,EPAL 6,Europe,specified,"Half of a EUR-1 footprint. Two per EUR-1 floor spot."
+quarter,Quarter / display 600 x 400,600,400,140,5,none - trade practice,Europe,indicative,"No single standard. Deck height seen from 100 to 150 mm; confirm with the maker."
+gma,GMA 48 x 40 in 1219 x 1016,1219,1016,140,17,ISO 6780 ISO1 / GMA,North America,specified,"48 x 40 in with a ~5.5 in deck. Wooden stringer tare runs 15-23 kg."
+cn,CN 1200 x 1000,1200,1000,145,15,GB/T 2934-2007 (ISO 6780 ISO2),China / UK,typical,"China's preferred export size and the UK 1200 x 1000 are the same footprint. Deck 120-165 mm depending on build; 145 mm is mid-range."
+asia,Asia 1100 x 1100,1100,1100,145,20,ISO 6780 ISO5 / JIS Z 0601,Japan / Korea / intra-Asia,typical,"600 x 400 does not tile this deck - best is a four-box pinwheel leaving 21% empty."
+iso3,ISO3 1140 x 1140,1140,1140,145,22,ISO 6780 ISO3,maritime / Europe,typical,"Uncommon in general cargo; kept for completeness."
+iso6,ISO6 1067 x 1067,1067,1067,140,16,ISO 6780 ISO6,North America / Asia,typical,"42 x 42 in."
+au,Australian standard 1165 x 1165,1165,1165,150,40,AS 4068-1993,Australia / New Zealand,specified,"Hardwood, heavy tare. Fits 10 to a 20 ft and 20 to a 40 ft - a poor container fit by design; it was sized for rail."

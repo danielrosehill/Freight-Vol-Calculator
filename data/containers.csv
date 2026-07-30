@@ -1,0 +1,8 @@
+key,label,mode,int_l_mm,int_w_mm,int_h_mm,door_w_mm,door_h_mm,cube_m3,payload_kg,provenance,notes
+20gp,20 ft GP,sea,5898,2352,2393,2340,2280,33.2,28200,iso-nominal,"Payload varies 28000-28280 kg by build and by the lane's road weight limit."
+40gp,40 ft GP,sea,12032,2352,2393,2340,2280,67.7,26730,iso-nominal,"Rarely cheaper than a 40 HC. Ask for HC pricing before booking GP."
+40hc,40 ft HC,sea,12032,2352,2698,2340,2585,76.3,26460,iso-nominal,"305 mm taller than a 40 GP for the same floor. The default 40 ft box on most lanes."
+45hc,45 ft HC,sea,13556,2352,2698,2340,2585,86.0,27600,carrier-typical,"Payload and availability vary widely by carrier and lane. Confirm before planning on it."
+20rf,20 ft reefer,sea,5455,2290,2250,2290,2230,28.3,27400,indicative,"Make-dependent - internal height especially. Verify against the actual unit before planning."
+40rh,40 ft reefer HC,sea,11555,2286,2500,2280,2480,67.0,29000,indicative,"Make-dependent. Verify against the actual unit before planning."
+eutrailer,EU curtainsider 13.6 m,road,13620,2480,2700,2480,2650,90.0,24000,typical,"33 EUR-1 floor spots = the 13.6 loading metre billing basis. Payload depends on the tractor and the country's gross limit."
