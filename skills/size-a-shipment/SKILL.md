@@ -16,6 +16,9 @@ questions, then compute and state the assumptions you made for the rest.
 1. **External dimensions and gross weight of the shipping carton.** External, not
    the product's own size and not the internal cavity. If they only have the
    product, run `packing-options` first: the carton is an output, not an input.
+   If they have a **listing or a URL rather than figures**, start with
+   `listing-dimensions` — it retrieves the numbers, and more importantly checks
+   them before anything is computed on them.
 2. **Order quantity.** Or the range they are considering.
 3. **Where it ships from and to**, roughly — it sets which pallet standard is
    realistic. A Chinese supplier builds to 1200 x 1000 (GB/T 2934) unless told
@@ -34,6 +37,10 @@ them.
 
 ```bash
 S=${CLAUDE_PLUGIN_ROOT}/scripts/freight.py
+
+# 0. If the figures came off a listing, check them before computing on them
+python3 $S verify --package 40x30x25 --dim-units cm --per-carton 12 \
+  --unit 180x130x120 --unit-dim-units mm --gross-weight 6.5
 
 # 1. Which pallet standard suits this carton at all
 python3 $S pallet --dims 400x300x250 --weight 6.5

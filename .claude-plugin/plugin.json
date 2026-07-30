@@ -1,7 +1,7 @@
 {
   "name": "freight-vol-calculator",
-  "version": "1.0.0",
-  "description": "Work out how much of a product fits on a pallet, in a shipping container or on a trailer, and what the freight costs per unit. Give it a product's external dimensions and it computes pallet quantity against 11 pallet standards, container loads palletised or floor-loaded with a stated derate, master-carton permutations ranked by load, and per-unit freight from a rate you supply. All geometry, no estimates: a bundled selftest asserts the packer against published trade figures.",
+  "version": "1.1.0",
+  "description": "Work out how much of a product fits on a pallet, in a shipping container or on a trailer, and what the freight costs per unit. Retrieves dimensions from a supplier listing and cross-checks them, then computes pallet quantity against 11 pallet standards, container loads palletised or floor-loaded with a stated derate, master-carton permutations ranked by load, and per-unit freight from a rate you supply. All geometry, no estimates: a bundled selftest asserts the packer against published trade figures.",
   "author": {
     "name": "Daniel Rosehill",
     "url": "https://github.com/danielrosehill"

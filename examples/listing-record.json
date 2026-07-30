@@ -1,0 +1,73 @@
+{
+  "_comment": "Normalised dimension record for one product, so a listing is read once and every later calculation cites the same figures. Every dimension carries how it was obtained: 'stated' = the listing or the supplier said so; 'derived' = computed from other stated figures; 'assumed' = a default this plugin applied, and therefore something to confirm. Nothing in a record should ever be invented - leave a field null and put it in open_questions instead.",
+
+  "_nesting_note": "verify checks a pack claim as a plain stack. A nesting product legitimately fits more per carton than that check allows, so it will report an impossible-pack error where none exists. For nesting goods, omit --per-carton from verify and take the pack count from the supplier, then pass --nesting to pallet/container instead.",
+
+  "product": "Example boxed hand tool",
+  "supplier": "Example Trading Co",
+  "source_url": "https://example.com/listing/12345",
+  "read_on": "2026-07-30",
+  "read_via": "browser MCP - the Packaging and delivery block does not render without JavaScript",
+  "currency": "USD",
+
+  "unit": {
+    "dims_mm": [190, 140, 120],
+    "dims_basis": "stated",
+    "dims_source_text": "Product size: 19 x 14 x 12 cm",
+    "net_weight_kg": 1.15,
+    "net_weight_basis": "stated",
+    "nests_empty": false,
+    "nesting_ratio": 0.0,
+    "upright_only": false
+  },
+
+  "carton": {
+    "is_master_carton": true,
+    "units_per_carton": 12,
+    "units_per_carton_basis": "stated - 'Selling Units: 1 carton = 12 pieces'",
+    "external_mm": [600, 400, 260],
+    "external_basis": "stated",
+    "external_source_text": "Outer carton: 60 x 40 x 26 cm (外箱尺寸)",
+    "internal_mm": null,
+    "internal_basis": "not published - verify assumed 5 mm walls per side",
+    "gross_weight_kg": 14.3,
+    "gross_weight_basis": "stated",
+    "net_weight_kg": 13.8,
+    "stated_cbm": 0.0624,
+    "stated_cbm_basis": "derived from the stated dimensions; the listing gives no CBM"
+  },
+
+  "pallet": {
+    "standard": "cn",
+    "standard_basis": "assumed - Chinese supplier, GB/T 2934 preferred size; not confirmed",
+    "max_build_height_mm": 1800,
+    "max_build_height_basis": "assumed default",
+    "wood": null,
+    "ispm15": "unknown - must be confirmed if wooden"
+  },
+
+  "shipping": {
+    "origin": "Ningbo, CN",
+    "destination": "Ashdod, IL",
+    "method": "unknown - ask whether the container is floor loaded or palletised",
+    "incoterm": "FOB",
+    "rates_held": {
+      "per_container_40hc": null,
+      "per_cbm_lcl": null,
+      "min_cbm": null,
+      "source": "none yet. No rate in this record is a placeholder to be filled with a plausible number - leave null until a forwarder quotes."
+    }
+  },
+
+  "verified": {
+    "command": "freight.py verify --package 600x400x260 --unit 190x140x120 --per-carton 12 --gross-weight 14.3 --net-weight 13.8 --stated-cbm 0.0624",
+    "on": "2026-07-30",
+    "errors": 0,
+    "checks": 0,
+    "result": "12 units fit the 590 x 390 x 250 mm cavity, which holds up to 16. 62% packing efficiency. 229 kg/m3, so volume binds in every container. 600 x 400 tiles both a EUR-1 and a 1200 x 1000 deck at 100%.",
+    "open_questions": [
+      "Floor loaded or palletised, and if palletised, wood or plastic.",
+      "Whether the 12-pack can be raised to 16 - the carton already has the room, and it would cut cartons per unit by a quarter at no freight cost."
+    ]
+  }
+}

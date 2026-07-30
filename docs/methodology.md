@@ -85,8 +85,27 @@ can be three times a stacked one — so it is never assumed.
 A load is volume-limited or weight-limited, and which one binds is often the
 whole answer. Geometric counts are capped by the container's payload, less the
 tare of the pallets themselves where the load is palletised. When the cap binds,
-the output says the container ships part empty — for anything over roughly
-250 kg/m3 this is the normal case and buying more volume achieves nothing.
+the output says the container ships part empty and buying more volume achieves
+nothing.
+
+The crossover is each unit's payload divided by its cube, and it is not one
+number — it varies by more than 3x across the fleet, which is why `verify` prints
+it per container rather than offering a rule of thumb:
+
+| Unit | Weight binds above |
+| --- | --- |
+| 13.6 m curtainsider | 267 kg/m3 |
+| 45 ft HC | 321 kg/m3 |
+| 40 ft HC | 347 kg/m3 |
+| 40 ft GP | 395 kg/m3 |
+| 40 ft reefer HC | 433 kg/m3 |
+| 20 ft GP | 849 kg/m3 |
+| 20 ft reefer | 968 kg/m3 |
+
+Those assume a perfectly cubed load; at a realistic 85% volume utilisation the
+effective thresholds are about 15% higher. The practical consequence is that a
+dense product should go in 20 ft boxes and a light bulky one in 40 ft HCs — the
+same cargo can be weight-limited in a 40 and volume-limited in a 20.
 
 Pallet tare weights in `pallets.csv` are typical builds, not specifications, and
 matter mainly for dense loads: 23 EUR-1 pallets put 575 kg of wood in a 40 ft
@@ -118,6 +137,33 @@ The LCL/FCL crossover is `container rate / (per-m3 rate x m3 per unit)`, capped
 by what the container holds. When the crossover exceeds container capacity,
 groupage wins at every quantity — worth stating plainly, because the instinct to
 "just take a container" is strong and sometimes wrong.
+
+## Listing verification
+
+`verify` exists because the inputs are the weak link, not the arithmetic. It
+re-derives every claim a listing makes and reports the contradictions: stated CBM
+against the dimensions (naming a litres/m3 confusion when the ratio says so),
+gross against net, density against the payload thresholds above, units-of-measure
+absurdities in both directions, packing efficiency, and how the footprint sits on
+a deck with the nearest ISO 3394 module that would do better.
+
+The check that cannot be done by reading is **whether the claimed pack count
+physically fits the carton** — run through the same packer as everything else,
+over every orientation of the unit, inside the carton cavity. "12 per carton"
+against a carton that holds 8 is a common and completely invisible error.
+
+Two limitations to know:
+
+- **The pack-fit check assumes a plain stack.** A nesting product legitimately
+  fits more per carton than the check allows, so it will report an impossible pack
+  where none exists. For nesting goods, omit `--per-carton` and take the pack
+  count from the supplier, then pass `--nesting` to `pallet` or `container`.
+- **Internal-to-external conversion assumes a uniform wall** (`--wall`, default
+  5 mm per side). Real crates taper, and vendors measure the cavity at different
+  heights — published internal figures for the same 600 x 400 mould vary by around
+  10% in litres depending on whether the top opening or the base was measured.
+  Freight is charged on the external figure, so that is the one to obtain; the
+  conversion is a fallback, not a substitute.
 
 ## Known limitations
 

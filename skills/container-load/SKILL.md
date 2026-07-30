@@ -43,7 +43,11 @@ works here too and means the same thing.
 - **When `payload` reaches 100%** the load is weight-limited: the box ships part
   empty and buying more volume is pointless. Say so — this is the single most
   common surprise in a freight estimate, and it flips the answer on dense goods
-  (tiles, liquids, hardware, anything over ~250 kg/m3).
+  (tiles, liquids, hardware). The threshold is each unit's payload over its cube
+  and varies more than 3x across the fleet: 347 kg/m3 for a 40 ft HC against
+  849 kg/m3 for a 20 ft GP. So the same cargo can be weight-limited in a 40 and
+  volume-limited in a 20 — which is the reason dense goods ship in 20 ft boxes.
+  `verify` prints the full table.
 - **`!` notes matter.** They carry the payload cap, the derate arithmetic, a
   build that will not clear the container door, and the case where a mixed or
   offset floor plan fits one more pallet than lanes do.

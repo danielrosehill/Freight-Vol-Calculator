@@ -531,6 +531,38 @@ def load_loose(
 
 
 # --------------------------------------------------------------------------- #
+# listing verification
+# --------------------------------------------------------------------------- #
+
+# Footprints that tile a 1200 x 800 deck at 100%: ISO 3394 and its submultiples.
+ISO_3394 = ((1200, 800), (800, 600), (600, 400), (400, 300), (300, 200), (200, 150))
+
+
+def fit_in_box(box: tuple[int, int, int], item: tuple[int, int, int],
+               upright: bool = False) -> tuple[int, str]:
+    """Most `item`s that fit inside `box`, trying every orientation."""
+    best = (0, "does not fit")
+    for il, iw, ih in orientations(*item, upright):
+        layer = layer_pack(box[0], box[1], il, iw)
+        if not layer.count:
+            continue
+        high = stack_count(box[2], ih)
+        n = layer.count * high
+        if n > best[0]:
+            best = (n, f"{layer.count} per layer x {high} high, placed "
+                       f"{il} x {iw} x {ih} mm")
+    return best
+
+
+def density_thresholds() -> list[tuple[str, float]]:
+    """kg/m3 at which each container runs out of payload before cube."""
+    return sorted(
+        ((u.key, u.payload_kg / u.cube_m3) for u in UNITS.values() if u.cube_m3),
+        key=lambda t: t[1],
+    )
+
+
+# --------------------------------------------------------------------------- #
 # carton permutations
 # --------------------------------------------------------------------------- #
 
@@ -1112,6 +1144,231 @@ def cmd_cost(a) -> None:
     emit(payload, a.json, "\n".join(lines))
 
 
+def cmd_verify(a) -> None:
+    """Cross-check what a product listing claims before computing anything on it.
+
+    Listings are wrong in a small number of predictable ways: product dimensions
+    where the carton was meant, the internal cavity where the external was meant,
+    centimetres read as millimetres, net weight labelled gross, a pack count that
+    does not physically fit. Each one silently changes a container quantity by
+    tens of percent, and none of them announce themselves.
+    """
+    # Listings mix units freely -- the product in millimetres in the spec table,
+    # the carton in centimetres in the packaging block -- so each figure carries
+    # its own unit rather than sharing one flag.
+    pkg = parse_dims(a.package, a.dim_units)
+    unit_units = a.unit_dim_units or a.dim_units
+    unit = parse_dims(a.unit, unit_units) if a.unit else None
+    findings: list[tuple[str, str]] = []          # (severity, message)
+
+    def flag(sev: str, msg: str) -> None:
+        findings.append((sev, msg))
+
+    # --- external vs internal ------------------------------------------------
+    if a.internal:
+        inner = pkg
+        outer = tuple(d + 2 * a.wall for d in pkg)
+        flag("note", f"treating {pkg[0]} x {pkg[1]} x {pkg[2]} mm as the internal "
+                     f"cavity, so the external is about {outer[0]} x {outer[1]} x "
+                     f"{outer[2]} mm at {a.wall} mm walls - freight is charged on "
+                     f"the external figure")
+    else:
+        outer = pkg
+        inner = tuple(max(d - 2 * a.wall, 0) for d in pkg)
+
+    cbm = outer[0] * outer[1] * outer[2] / 1e9
+    unit_cbm = unit[0] * unit[1] * unit[2] / 1e9 if unit else None
+
+    # --- unit-of-measure sanity ---------------------------------------------
+    if max(outer) < 100:
+        flag("error", f"the largest side is {max(outer)} mm. A carton that small "
+                      f"is unlikely - these are probably centimetres. Re-run with "
+                      f"--dim-units cm, which would make it "
+                      f"{max(outer) * 10} mm.")
+    elif max(outer) > 3000:
+        flag("check", f"the largest side is {max(outer)} mm ({max(outer) / 1000:.1f} m). "
+                      f"That exceeds a container door - confirm the units, and if "
+                      f"correct treat it as out-of-gauge cargo.")
+    if min(outer) < 20:
+        flag("error", f"the smallest side is {min(outer)} mm - check the units.")
+
+    # --- stated volume ------------------------------------------------------
+    if a.stated_cbm:
+        diff = abs(cbm - a.stated_cbm) / a.stated_cbm
+        if diff <= 0.02:
+            flag("ok", f"stated volume {a.stated_cbm:.4f} m3 matches the "
+                       f"dimensions ({cbm:.4f} m3).")
+        else:
+            ratio = a.stated_cbm / cbm
+            hint = ""
+            for factor, why in ((1000, "the listing may be quoting litres as m3"),
+                                (1 / 1000, "the listing may be quoting m3 as litres")):
+                if abs(ratio - factor) / factor < 0.1:
+                    hint = f" - {why}"
+            flag("check", f"stated volume {a.stated_cbm:.4f} m3 but the dimensions "
+                          f"give {cbm:.4f} m3, {diff:.0%} apart{hint}. One of the "
+                          f"two figures is for something else - ask which.")
+
+    # --- weight -------------------------------------------------------------
+    if a.gross_weight and a.net_weight:
+        if a.net_weight > a.gross_weight:
+            flag("error", f"net {a.net_weight} kg exceeds gross "
+                          f"{a.gross_weight} kg - the two are swapped.")
+        # A corrugated master carton is a few hundred grams, so a small absolute
+        # difference is normal. Only a difference near zero says the 'gross'
+        # figure never had packaging in it.
+        elif a.gross_weight - a.net_weight < max(0.1, 0.01 * a.gross_weight):
+            flag("check", f"gross {a.gross_weight} kg is barely above net "
+                          f"{a.net_weight} kg, so the packaging is unaccounted "
+                          f"for. The 'gross' figure may actually be net, which "
+                          f"understates the payload.")
+    if a.gross_weight:
+        density = a.gross_weight / cbm
+        flag("info", f"density {density:,.0f} kg/m3 gross.")
+        if density < 30:
+            flag("check", f"{density:,.0f} kg/m3 is very light even for packaging. "
+                          f"A common cause is a weight quoted per unit against "
+                          f"dimensions quoted per master carton.")
+        elif density > 1500:
+            flag("check", f"{density:,.0f} kg/m3 is denser than water. Confirm the "
+                          f"weight is per carton and not per pallet.")
+        binds = [k for k, t in density_thresholds() if density > t]
+        if binds:
+            flag("info", f"weight will bind before volume in: "
+                         f"{', '.join(binds)}. Those ship part empty.")
+        else:
+            lightest = density_thresholds()[0]
+            flag("info", f"volume binds everywhere - the first container to run "
+                         f"out of payload is {lightest[0]} at "
+                         f"{lightest[1]:,.0f} kg/m3.")
+        if a.gross_weight > a.max_carton_weight:
+            flag("check", f"{a.gross_weight} kg per carton is over the "
+                          f"{a.max_carton_weight:g} kg handling limit - expect "
+                          f"two-person handling or a repack.")
+
+    # --- does the claimed pack physically fit -------------------------------
+    if unit and a.per_carton:
+        capacity, how = fit_in_box(inner, unit, upright=a.upright)
+        if capacity >= a.per_carton:
+            flag("ok", f"{a.per_carton} units fit the {inner[0]} x {inner[1]} x "
+                       f"{inner[2]} mm cavity - it holds up to {capacity} "
+                       f"({how}).")
+        else:
+            flag("error", f"{a.per_carton} units do NOT fit: the cavity holds at "
+                          f"most {capacity} ({how}). Either the carton is bigger "
+                          f"than stated, the unit is smaller, or the pack count is "
+                          f"for a different carton.")
+        if unit_cbm:
+            fill = a.per_carton * unit_cbm / cbm
+            flag("info", f"packing efficiency {fill:.0%} - "
+                         f"{a.per_carton} x {unit_cbm:.4f} m3 in a {cbm:.4f} m3 "
+                         f"carton.")
+            if fill > 1.0:
+                flag("error", f"{a.per_carton} units come to {fill:.1f}x the "
+                              f"carton's own volume, so no arrangement can work. "
+                              f"Check the units on each figure ({a.dim_units} for "
+                              f"the carton, {unit_units} for the product) before "
+                              f"anything else - a product quoted in millimetres "
+                              f"against a carton in centimetres looks exactly "
+                              f"like this.")
+            elif fill > 0.95:
+                flag("check", f"{fill:.0%} fill leaves no room for walls, dividers "
+                              f"or void fill. The stated carton is probably the "
+                              f"internal cavity - ask for the external.")
+            elif fill < 0.5:
+                flag("check", f"over half the carton is air. Freight is charged on "
+                              f"the carton, so this is paid for on every unit - "
+                              f"worth running `options` for a better pack.")
+    elif unit and unit_cbm:
+        if unit_cbm > cbm:
+            flag("error", f"the product ({unit_cbm:.4f} m3) is larger than its "
+                          f"carton ({cbm:.4f} m3) - the two figures are swapped or "
+                          f"one is per-set.")
+        else:
+            flag("note", "no --per-carton given, so the pack claim was not "
+                         "checked. Ask how many units are in a carton; it is the "
+                         "figure most often missing from a listing.")
+
+    # --- how the footprint sits on a deck -----------------------------------
+    pal = PALLETS[pallet_keys(a.pallet)[0]]
+    layer = layer_pack(pal.l, pal.w, outer[0], outer[1])
+    if layer.count:
+        flag("info", f"{layer.count} per layer on a {pal.label} at "
+                     f"{layer.util:.0%} deck utilisation ({layer.pattern}).")
+        if layer.util < 0.85:
+            # Suggest the module nearest this footprint in area, not the one with
+            # the highest piece count -- nobody repacks a 550 mm carton into a
+            # 200 x 150 one, and a same-count module at a fuller deck is the real
+            # win: same freight, more product in it.
+            area = outer[0] * outer[1]
+            better = [
+                (abs(ml * mw - area), ml, mw, cand)
+                for ml, mw in ISO_3394
+                for cand in [layer_pack(pal.l, pal.w, ml, mw)]
+                if cand.util > layer.util + 0.05
+            ]
+            if better:
+                _, ml, mw, cand = min(better, key=lambda t: t[0])
+                lever = ("the same pieces per layer on a full deck, so a bigger "
+                         "carton ships for the same freight"
+                         if cand.count == layer.count else
+                         f"{cand.count} per layer against {layer.count}")
+                flag("check", f"{layer.util:.0%} of the deck is doing work. A "
+                              f"{ml} x {mw} mm footprint would give {cand.util:.0%} "
+                              f"- {lever}. If the carton is not yet fixed, that is "
+                              f"the cheapest change available.")
+    else:
+        flag("check", f"the carton does not fit a {pal.label} deck at all.")
+
+    order = {"error": 0, "check": 1, "ok": 2, "info": 3, "note": 4}
+    findings.sort(key=lambda f: order.get(f[0], 5))
+    errors = sum(1 for s, _ in findings if s == "error")
+    checks = sum(1 for s, _ in findings if s == "check")
+
+    payload = {
+        "package_external_mm": {"l": outer[0], "w": outer[1], "h": outer[2]},
+        "package_internal_mm": {"l": inner[0], "w": inner[1], "h": inner[2]},
+        "carton_cbm": round(cbm, 4),
+        "unit_mm": ({"l": unit[0], "w": unit[1], "h": unit[2]} if unit else None),
+        "unit_cbm": round(unit_cbm, 5) if unit_cbm else None,
+        "per_carton": a.per_carton,
+        "gross_kg": a.gross_weight or None,
+        "density_kg_m3": round(a.gross_weight / cbm, 1) if a.gross_weight else None,
+        "errors": errors, "checks": checks,
+        "findings": [{"severity": s, "message": m} for s, m in findings],
+    }
+    verdict = ("do not compute on these figures yet" if errors else
+               "usable, with the queries below" if checks else
+               "consistent")
+    lines = [
+        f"carton external {outer[0]} x {outer[1]} x {outer[2]} mm = {cbm:.4f} m3"
+        + (f", {a.gross_weight} kg gross" if a.gross_weight else ""),
+    ]
+    if unit:
+        lines.append(f"product        {unit[0]} x {unit[1]} x {unit[2]} mm"
+                     + (f", {a.per_carton} per carton" if a.per_carton else ""))
+    lines += ["", f"verdict: {verdict}"
+                  f" ({errors} error{'s' if errors != 1 else ''}, "
+                  f"{checks} to check)", ""]
+    for sev, msg in findings:
+        lines.append(f"  [{sev:<5}] {msg}")
+    lines += [
+        "",
+        "Next, on the external carton figure:",
+        f"  freight.py pallet    --dims {outer[0]}x{outer[1]}x{outer[2]}"
+        + (f" --weight {a.gross_weight}" if a.gross_weight else ""),
+        f"  freight.py container --dims {outer[0]}x{outer[1]}x{outer[2]}"
+        + (f" --weight {a.gross_weight}" if a.gross_weight else "")
+        + " --container 20gp,40hc",
+    ]
+    if errors:
+        lines.append("")
+        lines.append("Resolve the errors first. A container quantity computed on "
+                     "figures that contradict each other is worse than no figure, "
+                     "because it looks like one.")
+    emit(payload, a.json, "\n".join(lines))
+
+
 def cmd_selftest(a) -> None:
     """Published figures the packer has to reproduce, plus geometry invariants."""
     checks: list[tuple[str, object, object]] = []
@@ -1189,6 +1446,23 @@ def cmd_selftest(a) -> None:
     chk("price break below first tier", tier_price(100, [(500, 3.9), (1000, 3.6)], 4.2), 4.2)
     chk("price break at 500", tier_price(500, [(500, 3.9), (1000, 3.6)], 4.2), 3.9)
     chk("price break at 5000", tier_price(5000, [(500, 3.9), (1000, 3.6)], 4.2), 3.6)
+
+    # Listing verification: the pack-fit check is the one that cannot be eyeballed.
+    chk("12 of 190x140x120 fit a 590x390x250 cavity",
+        fit_in_box((590, 390, 250), (190, 140, 120))[0], 16)
+    chk("6 of 390x290x265 do not fit a 590x390x470 cavity",
+        fit_in_box((590, 390, 470), (390, 290, 265))[0], 2)
+    chk("upright constraint costs capacity",
+        fit_in_box((590, 390, 250), (190, 140, 300), upright=True)[0], 0)
+    # Laid flat the 300 mm side runs along the floor: 4 per layer, one layer high.
+    chk("...but it fits on its side", fit_in_box((590, 390, 250), (190, 140, 300))[0], 4)
+    # A near-miss footprint is worth 25% of the deck: 610x381 is one centimetre
+    # longer than a Eurobox and drops a EUR-1 layer from 4 to 3.
+    chk("600x400 tiles a EUR-1", layer_pack(1200, 800, 600, 400).count, 4)
+    chk("610x381 does not", layer_pack(1200, 800, 610, 381).count, 3)
+    thresholds = dict(density_thresholds())
+    chk("40hc payload/cube threshold", round(thresholds["40hc"]), 347)
+    chk("20gp payload/cube threshold", round(thresholds["20gp"]), 849)
 
     # Placement validity on the awkward cases.
     for al, aw, il, iw in ((1100, 1100, 600, 400), (1219, 1016, 600, 400),
@@ -1333,6 +1607,36 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--currency", default="USD")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_cost)
+
+    p = sub.add_parser("verify", help="cross-check dimensions taken from a listing")
+    p.add_argument("--package", required=True, metavar="LxWxH",
+                   help="the carton or package dimensions the listing states")
+    p.add_argument("--unit", metavar="LxWxH",
+                   help="the product's own dimensions, if the listing gives both")
+    p.add_argument("--dim-units", default="mm", choices=("mm", "cm", "m", "in"),
+                   help="units of --package (default mm)")
+    p.add_argument("--unit-dim-units", default=None,
+                   choices=("mm", "cm", "m", "in"),
+                   help="units of --unit, when the listing states the product in "
+                        "different units from the carton (defaults to --dim-units)")
+    p.add_argument("--internal", action="store_true",
+                   help="the --package figure is the internal cavity, not the "
+                        "external carton")
+    p.add_argument("--wall", type=int, default=5,
+                   help="wall thickness per side in mm, for converting between "
+                        "internal and external (default 5)")
+    p.add_argument("--per-carton", type=int, default=None,
+                   help="units per carton the listing claims")
+    p.add_argument("--gross-weight", type=float, default=None, metavar="KG")
+    p.add_argument("--net-weight", type=float, default=None, metavar="KG")
+    p.add_argument("--stated-cbm", type=float, default=None,
+                   help="volume per carton the listing states, to cross-check")
+    p.add_argument("--max-carton-weight", type=float, default=20.0)
+    p.add_argument("--upright", action="store_true",
+                   help="units must stay upright inside the carton")
+    p.add_argument("--pallet", default="eur1")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_verify)
 
     p = sub.add_parser("selftest", help="assert the packer against known figures")
     p.set_defaults(func=cmd_selftest)
