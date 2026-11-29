@@ -111,3 +111,7 @@ Or clone and use the scripts directly — they have no dependency on Claude Code
 
 MIT. The reference data is compiled from published standards and carrier
 specification sheets; verify anything you are contracting against.
+
+## Complementary plugins
+
+- [`procurement-tools`](https://github.com/danielrosehill/procurement-tools-plugin): Product research and procurement skills with a particular focus on technical specification conformance — does this part…
